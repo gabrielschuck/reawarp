@@ -98,6 +98,7 @@ Las acciones tienen nombre en inglés en la lista de acciones:
 | `reawarp.lua` | Menú con todas las funciones |
 | `reawarp - Analyze beats.lua` | Analiza y crea marcadores de pulso (muestra un informe) |
 | `reawarp - Warp item to project tempo.lua` | El ítem sigue el tempo del proyecto |
+| `reawarp - Warp item to project tempo without stretch markers.lua` | El ítem sigue el tempo del proyecto solo con su velocidad (tempo fijo), sin stretch markers |
 | `reawarp - Tempo map from item.lua` | El proyecto sigue el tempo del ítem |
 | `reawarp - Fixed project tempo from item.lua` | El proyecto toma el BPM del ítem, como un tempo fijo (sin mapa de tempo) |
 | `reawarp - Match groove to first item.lua` | Ajusta los ítems seleccionados a los pulsos del primer ítem seleccionado |
@@ -319,6 +320,17 @@ pulsos) y se redondea cuando queda a menos de 0,02 de un número entero. Si el p
 tiene marcadores de tempo en la zona del ítem, reawarp pregunta antes de eliminarlos; si el
 tempo del ítem varía, el resultado lo avisa (una canción con tempo variable se sigue mejor
 con *Mapa de tempo* o *Warp*).
+
+Para mantener el tempo del proyecto, **Warp sin stretch markers** hace lo contrario, para
+una canción con tempo fijo (grabada con clic): el ítem toma el tempo del proyecto solo con su
+velocidad (se conserva el tono), con el tiempo fuerte en la línea de compás más cercana, sin
+stretch markers y con la base de tiempo en pulsos, para que REAPER lo mantenga a tempo si el
+tempo del proyecto cambia después. Útil para varias canciones en una misma sesión (un set de
+DJ). Con una sola velocidad para toda la canción, una canción con tempo variable se saldría
+de la cuadrícula: si un pulso quedara a más de 30 ms, reawarp dice cuánto y pregunta antes
+(el *Warp* la sigue mejor). Con un ítem seleccionado, los demás lo siguen según *Sincronizar
+otros ítems* (multitrack); con varios seleccionados, cada uno recibe su propia velocidad
+(una canción y un loop).
 
 Para que una canción con mapa de tempo suene más rápida o más lenta, use **Cambiar el
 tempo de la canción**: el BPM del proyecto en REAPER solo cambia el tempo hasta el

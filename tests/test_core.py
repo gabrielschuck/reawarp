@@ -244,6 +244,46 @@ def main():
         fails.append('halve of two items moved the overlapping loop (sync)')
 
 
+    # ---------- warp without stretch markers: one speed, downbeat on a bar ----------
+    lua, mock, r, core = setup()
+    src = lua.table_from({'sr': SR, 'samples': lua.table_from(y.tolist())})
+    item = mock.add_item(3.1, src, 0.0, 30.0, 'song')
+    other = mock.add_item(1.0, src, 0.0, 5.0, 'other')
+    mock.P.sel = lua.table_from([item])
+    core.run('rate')
+    msg = lua_list(mock.P.messages)[-1]
+    _, _, bpm_p = r.TimeMap_GetTimeSigAtTime(0, 10)
+    rate = item.take.D_PLAYRATE
+    # the downbeat on a bar line, all beats on the grid
+    errs = []
+    for k in range(int(r.GetNumTakeMarkers(item.take))):
+        srcp, name = r.GetTakeMarker(item.take, k)[0:2]
+        if str(name).startswith('RW'):
+            T = item.D_POSITION + (srcp - item.take.D_STARTOFFS) / rate
+            qn = r.TimeMap2_timeToQN(0, T)
+            errs.append(abs(qn - round(qn)) * 60 / bpm_p * 1000)
+    print(f'warp without markers: rate {rate:.4f} ({bpm_p:.0f} BPM project), {len(lua_list(item.take.sm))} stretch markers, beats up to {max(errs):.1f} ms from the grid, timebase {item.C_BEATATTACHMODE}, other item rate {other.take.D_PLAYRATE} | {msg}')
+    if len(lua_list(item.take.sm)) or abs(rate - bpm_p / 100) > 0.002 or max(errs) > 5 or item.C_BEATATTACHMODE != 1 or other.take.D_PLAYRATE != 1 or abs(bpm_p - 120) > 1e-6:
+        fails.append('warp without stretch markers wrong')
+
+    # warp without stretch markers, multitrack: the grouped stem takes the same
+    # speed and stays aligned with the song (sync 1); a loop outside the group stays
+    lua, mock, r, core = setup()
+    mock.P.ext['reawarpsync'] = '1'
+    src = lua.table_from({'sr': SR, 'samples': lua.table_from(y.tolist())})
+    song = mock.add_item(3.1, src, 0.0, 30.0, 'drums')
+    stem = mock.add_item(3.6, src, 0.5, 25.0, 'bass')
+    loop = mock.add_item(2.0, src, 0.0, 8.0, 'loop')
+    song.I_GROUPID = stem.I_GROUPID = 4
+    mock.P.sel = lua.table_from([song])
+    core.run('rate')
+    # the same source moment plays at the same time in both items
+    def at(it, srct): return it.D_POSITION + (srct - it.take.D_STARTOFFS) / it.take.D_PLAYRATE
+    err = max(abs(at(song, t) - at(stem, t)) * 1000 for t in (1.0, 5.0, 10.0, 20.0))
+    print(f'warp without markers, multitrack: rates {song.take.D_PLAYRATE:.4f} / {stem.take.D_PLAYRATE:.4f}, stems apart up to {err:.2f} ms, stem markers {len(lua_list(stem.take.sm))}, loop rate {loop.take.D_PLAYRATE}, stem timebase {stem.C_BEATATTACHMODE}')
+    if abs(song.take.D_PLAYRATE - stem.take.D_PLAYRATE) > 1e-9 or err > 0.1 or len(lua_list(stem.take.sm)) or loop.take.D_PLAYRATE != 1 or stem.C_BEATATTACHMODE != 1:
+        fails.append('warp without stretch markers: the grouped stem did not follow')
+
     # ---------- warp over a leftover tempo map: ask, then use a fixed tempo ----------
     for answer in (6, 7):
         lua, mock, r, core = setup()

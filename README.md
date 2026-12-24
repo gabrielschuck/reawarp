@@ -92,6 +92,7 @@ dialog, since it explains what to check next.
 | `reawarp.lua` | Menu with every function |
 | `reawarp - Analyze beats.lua` | Analyzes and creates beat markers (shows a report) |
 | `reawarp - Warp item to project tempo.lua` | Item follows the project tempo |
+| `reawarp - Warp item to project tempo without stretch markers.lua` | Item follows the project tempo by its speed alone (steady tempo), without stretch markers |
 | `reawarp - Tempo map from item.lua` | Project follows the item's tempo |
 | `reawarp - Fixed project tempo from item.lua` | The project takes the item's BPM, as one fixed tempo (no tempo map) |
 | `reawarp - Match groove to first item.lua` | Warps selected items to follow the first selected item's beats |
@@ -291,6 +292,16 @@ the beats together (for a loop, from its length, which is a whole number of beat
 is rounded when it is within 0.02 of a whole number. If the project has tempo markers where
 the item is, reawarp asks before removing them; if the item's tempo varies, the result
 says so (a song with a varying tempo is better followed by *Tempo map* or *Warp*).
+
+To keep the project tempo, **Warp without stretch markers** does the opposite for a song
+with a steady tempo (made to a click): the item takes the project tempo by its speed alone
+(pitch kept), its downbeat on the nearest bar line, with no stretch markers, and its
+timebase is set to beats, so REAPER keeps it in time if the project tempo changes later.
+Useful for several songs in one session (a DJ set). With one speed for the whole song, a
+song whose tempo varies would drift from the grid: if a beat would land more than 30 ms
+off, reawarp says how far and asks first (*Warp* follows it better). With one item
+selected, the other items follow it as *Sync other items* says (multitrack); with several
+selected, each one gets its own speed (a song and a loop).
 
 To make a song with a tempo map faster or slower, use **Change song tempo**: REAPER's
 project BPM only changes the tempo up to the next tempo marker (one per beat here), so this

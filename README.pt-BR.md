@@ -94,6 +94,7 @@ numa janela, porque explica o que conferir em seguida.
 | `reawarp.lua` | Menu com todas as funções |
 | `reawarp - Analyze beats.lua` | Analisa e cria marcadores de batida (mostra o relatório) |
 | `reawarp - Warp item to project tempo.lua` | Item segue o tempo do projeto |
+| `reawarp - Warp item to project tempo without stretch markers.lua` | O item segue o tempo do projeto só pela velocidade (tempo fixo), sem stretch markers |
 | `reawarp - Tempo map from item.lua` | Projeto segue o tempo do item |
 | `reawarp - Fixed project tempo from item.lua` | O projeto assume o BPM do item, como um tempo fixo (sem mapa de tempo) |
 | `reawarp - Match groove to first item.lua` | Ajusta os itens selecionados às batidas do primeiro item selecionado |
@@ -306,6 +307,17 @@ quando fica a menos de 0,02 de um número inteiro. Se o projeto tiver marcadores
 trecho do item, o reawarp pergunta antes de removê-los; se o tempo do item variar, o
 resultado avisa (uma música de tempo variável é acompanhada melhor pelo *Mapa de tempo* ou
 pelo *Warp*).
+
+Para manter o tempo do projeto, **Warp sem stretch markers** faz o contrário, para uma
+música de tempo fixo (gravada com clique): o item assume o tempo do projeto só pela
+velocidade (o tom é preservado), com o tempo forte na barra de compasso mais próxima, sem
+stretch markers, e com a base de tempo em batidas, para o REAPER mantê-lo no tempo se o
+tempo do projeto mudar depois. Útil para várias músicas na mesma sessão (um set de DJ). Com
+uma só velocidade para a música inteira, uma música de tempo variável sairia da grade: se
+uma batida ficar mais de 30 ms fora, o reawarp diz quanto e pergunta antes (o *Warp* a
+acompanha melhor). Com um item selecionado, os outros o seguem conforme *Sincronizar outros
+itens* (multitrack); com vários selecionados, cada um recebe a sua própria velocidade (uma
+música e um loop).
 
 Para deixar mais rápida ou mais lenta uma música com mapa de tempo, use **Change song
 tempo** (no menu: *Alterar o tempo da música*). O BPM do projeto no REAPER só muda o tempo
