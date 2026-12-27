@@ -181,6 +181,52 @@ def main():
         else:
             print(f'  no: no signature change, beat spacing {spacing:.3f}s')
 
+    # ---------- a glued waltz: beat markers kept, stored signature lost ----------
+    lua, mock, r, core = setup()
+    src = lua.table_from({'sr': SR, 'samples': lua.table_from(y3.tolist())})
+    item = mock.add_item(2.3, src, 0.0, 31.0, 'valsa')
+    core.run('analyze')
+    # a beat corrected by hand before the glue (15 ms later than the analysis put it)
+    tms = sorted(((m.src, k) for k, m in enumerate(lua_list(item.take.tm)) if m.name.startswith('RW ')))
+    e_src, e_k = tms[30]
+    r.SetTakeMarker(item.take, e_k, lua_list(item.take.tm)[e_k].name + ' *', e_src + 0.015, 0)
+    item.take.ext['P_EXT:reawarp_sig'] = None
+    # the glue also kept a stale marker, off the beats: the item is analyzed again
+    r.SetTakeMarker(item.take, -1, 'RW 7.2', 12.345, 0)
+    mock.P.tempo = lua.table_from([])
+    core.run('tempo')
+    last = lua_list(mock.P.messages)[-1]
+    stale = [m for m in lua_list(item.take.tm) if abs(m.src - 12.345) < 1e-6]
+    print('  glued, result:', last.split(chr(10))[0])
+    kept = [m for m in lua_list(item.take.tm) if abs(m.src - (e_src + 0.015)) < 1e-6 and m.name.endswith('*')]
+    print(f'  hand-edited beat kept after the new analysis: {len(kept)}')
+    if 'outro item' not in last or stale or len(kept) != 1:
+        fails.append('beat markers from a glue were used without a new analysis')
+    sigs = sorted({(m.num, m.den) for m in lua_list(mock.P.tempo) if m.num})
+    beats = sorted({int(m.name.split('.')[1].split()[0]) for m in lua_list(item.take.tm) if m.name.startswith('RW ')})
+    print(f'glued waltz, tempo map: signatures {sigs}, beat numbers in the labels {beats}')
+    if (3, 4) not in sigs or max(beats) != 3:
+        fails.append('a waltz without its stored signature became 4/4')
+
+    # ---------- glued items split on a beat: the beat marker of each side is kept ----------
+    lua, mock, r, core = setup()
+    src = lua.table_from({'sr': SR, 'samples': lua.table_from(y3.tolist())})
+    item = mock.add_item(2.3, src, 0.0, 31.0, 'valsa')
+    core.run('analyze')
+    rws = sorted((m.src, m.name) for m in lua_list(item.take.tm) if m.name.startswith('RW '))
+    s0, n0 = rws[20]
+    r.SetTakeMarker(item.take, -1, n0, s0 + 0.001, 0)
+    s1, n1 = rws[35]
+    r.SetTakeMarker(item.take, -1, n1, s1 + 0.051, 0)  # 51 ms after a beat (heard after a second glue)
+    mock.P.tempo = lua.table_from([])
+    core.run('tempo')
+    bpms = [m.bpm for m in lua_list(mock.P.tempo)]
+    left = sum(1 for m in lua_list(item.take.tm) if m.name.startswith('RW '))
+    print(f'duplicated beat marker, tempo map: max {max(bpms):.1f} BPM, beat markers {len(rws)} -> {left}')
+    kept = sorted(m.src for m in lua_list(item.take.tm) if m.name.startswith('RW '))
+    if max(bpms) > 200 or left != len(rws) or max(abs(x - y) for x, y in zip(kept, [t for t, _ in rws])) > 1e-9:
+        fails.append('a duplicated beat marker made a beat of 1 ms')
+
     # ---------- double / halve the BPM on a tempo-mapped waltz ----------
     lua, mock, r, core = setup()
     src = lua.table_from({'sr': SR, 'samples': lua.table_from(y3.tolist())})
@@ -382,6 +428,7 @@ def main():
         # detector misses a beat 4 ms into the item)
         for k in range(40):
             lp.take.tm[k + 1] = lua.table_from({'src': truth[k], 'name': f'RW {k // 4 + 1}.{k % 4 + 1}', 'col': 0})
+            lp.take.ext['P_EXT:reawarp_sig'] = '4/4'  # as an analysis of this item stores it
         core.run('warp')
         sm = [(m.pos, m.src) for m in lua_list(lp.take.sm)]
         # the head plays at rate 1 (untouched by the stretching) past the attack
@@ -432,6 +479,7 @@ def main():
         it_b = mock.add_item(2.0, src_b, 0.0, tb[-1] + 0.5, 'rit')
         for k in range(len(tb)):
             it_b.take.tm[k + 1] = lua.table_from({'src': tb[k], 'name': f'RW {k // 4 + 1}.{k % 4 + 1}', 'col': 0})
+            it_b.take.ext['P_EXT:reawarp_sig'] = '4/4'  # as an analysis of this item stores it
         core.run('warp')
         sm = [(m.pos, m.src) for m in lua_list(it_b.take.sm)]
         # where every beat plays (project time), and how far from the 120 bpm grid
@@ -456,8 +504,10 @@ def main():
     loop = mock.add_item(2.0, src_l, truth[0] - 0.004, 36.0, 'loop')
     for k in range(len(tb)):
         song.take.tm[k + 1] = lua.table_from({'src': tb[k], 'name': f'RW {k // 4 + 1}.{k % 4 + 1}', 'col': 0})
+        song.take.ext['P_EXT:reawarp_sig'] = '4/4'  # as an analysis of this item stores it
     for k in range(60):
         loop.take.tm[k + 1] = lua.table_from({'src': truth[k], 'name': f'RW {k // 4 + 1}.{k % 4 + 1}', 'col': 0})
+        loop.take.ext['P_EXT:reawarp_sig'] = '4/4'  # as an analysis of this item stores it
     core.run('tempo')
 
     def loop_check(label):
@@ -513,6 +563,7 @@ def main():
                 del marks[35]
         for k, src_t in enumerate(marks):
             sh.take.tm[k + 1] = lua.table_from({'src': src_t, 'name': f'RW {k // 4 + 1}.{k % 4 + 1}', 'col': 0})
+            sh.take.ext['P_EXT:reawarp_sig'] = '4/4'  # as an analysis of this item stores it
         core.run('warp')
         if case.startswith('intro'):
             # where the beats become right (or near it)
@@ -543,6 +594,7 @@ def main():
     sh = mock.add_item(1.0, src_x, 0.0, 38.0, 'song')
     for k in range(60):
         sh.take.tm[k + 1] = lua.table_from({'src': truth[k], 'name': f'RW {k // 4 + 1}.{k % 4 + 1}', 'col': 0})
+        sh.take.ext['P_EXT:reawarp_sig'] = '4/4'  # as an analysis of this item stores it
     core.run('warp')
     before = [m.src for m in lua_list(sh.take.tm)]
     mock.P.cursor = src_to_proj(sh, truth[16]) - 0.05
@@ -559,6 +611,7 @@ def main():
         lp = mock.add_item(1.3, src_l, truth[0] - 0.004, 16 * 0.6, 'loop')
         for k in range(16):
             lp.take.tm[k + 1] = lua.table_from({'src': truth[k], 'name': f'RW {k // 4 + 1}.{k % 4 + 1}', 'col': 0})
+            lp.take.ext['P_EXT:reawarp_sig'] = '4/4'  # as an analysis of this item stores it
         if with_map:
             for tp, b in ((0.0, 120), (3.0, 110), (5.0, 130)):
                 r.SetTempoTimeSigMarker(0, -1, tp, -1, -1, b, 4, 4, False)
